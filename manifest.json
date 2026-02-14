@@ -1,0 +1,20 @@
+{
+  "name": "Gestor de Fichas",
+  "short_name": "Fichas",
+  "description": "Herramienta de gestión de fichas bibliográficas.",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffeb3b",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3593/3593966.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "lang": "es-ES"
+}
+
+

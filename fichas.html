@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Fichas - Lena</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { 
+            --primary: #673ab7; --secondary: #9575cd; --accent: #b39ddb;     
+            --light: #f3e5f5; --success: #4caf50; --danger: #e74c3c; 
+            --warning: #f39c12; --header-bg: #d1c4e9;  
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--light); margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; }
+        header { background: var(--header-bg); color: #311b92; padding: 20px; text-align: center; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .tabs { display: flex; gap: 5px; margin-bottom: -1px; overflow-x: auto; padding-bottom: 5px; }
+        .tab { padding: 10px 20px; background: #e0d7ee; border-radius: 12px 12px 0 0; cursor: pointer; border: none; font-weight: bold; color: #512da8; transition: 0.3s; white-space: nowrap; }
+        .tab.active { background: white; color: var(--primary); box-shadow: 0 -3px 6px rgba(0,0,0,0.05); }
+
+        .form-container, .search-container, .ficha { background: white; padding: 20px; border-radius: 0 12px 12px 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        input, textarea, select { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid var(--accent); border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .main-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 1.1em; }
+        .btn-export { background: #27ae60; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-import { background: #3498db; margin-bottom: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        
+        .btn-cite-group { display: flex; gap: 10px; margin: 10px 0; }
+        .btn-cite { flex: 1; padding: 8px; border: none; border-radius: 6px; background: var(--secondary); color: white; cursor: pointer; font-size: 0.9em; }
+        
+        .ficha { border-left: 10px solid var(--primary); position: relative; }
+        .tipo-badge { position: absolute; top: 15px; right: 15px; background: var(--primary); color: white; padding: 4px 10px; border-radius: 15px; font-size: 0.7em; text-transform: uppercase; }
+        
+        .cita-textual { font-style: italic; color: #555; background: #f9f9f9; padding: 10px; border-radius: 8px; margin-top: 10px; border-left: 3px solid var(--accent); }
+        .opinion-personal { font-size: 0.95em; color: #2c3e50; background: #fffde7; padding: 10px; border-radius: 8px; margin-top: 8px; border-left: 3px solid var(--warning); }
+        .keywords-tag { font-size: 0.8em; color: #666; background: #eee; padding: 2px 8px; border-radius: 4px; margin-right: 5px; display: inline-block; margin-top: 5px; }
+        .link-info { font-size: 0.85em; color: var(--primary); word-break: break-all; margin: 5px 0; display: block; text-decoration: none; font-weight: bold; }
+        
+        .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; }
+        .btn-action { padding: 8px 15px; border: none; border-radius: 6px; cursor: pointer; color: white; font-weight: bold; }
+        .btn-copy { background: #2ecc71; } 
+        .btn-edit { background: var(--warning); }
+        .btn-delete { background: var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Mis Fichas Bibliográficas</h1>
+        <p>Investigación de Lena</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab active" id="tab-libro" onclick="cambiarTab('libro')">Libro</button>
+        <button class="tab" id="tab-revista" onclick="cambiarTab('revista')">Revista</button>
+        <button class="tab" id="tab-tesis" onclick="cambiarTab('tesis')">Tesis</button>
+        <button class="tab" id="tab-web" onclick="cambiarTab('web')">Web</button>
+        <button class="tab" id="tab-prensa" onclick="cambiarTab('prensa')">Periódico</button>
+        <button class="tab" id="tab-redes" onclick="cambiarTab('redes')">Redes</button>
+    </div>
+
+    <div class="form-container">
+        <input type="hidden" id="f_id" value="">
+        <input type="hidden" id="f_tipo" value="libro">
+
+        <input type="text" id="f_titulo" placeholder="Título">
+        
+        <div id="campos-autor-simple">
+            <input type="text" id="f_autor" placeholder="Autor (Apellido, Nombre)">
+        </div>
+        <div id="campos-autor-tesis" style="display:none;" class="row-grid">
+            <input type="text" id="f_nombre_t" placeholder="Nombre">
+            <input type="text" id="f_apellido_t" placeholder="Apellido">
+        </div>
+
+        <div id="campos-libro">
+            <div class="row-grid">
+                <input type="text" id="f_editorial" placeholder="Editorial">
+                <input type="text" id="f_ciudad" placeholder="Ciudad de publicación">
+            </div>
+        </div>
+        
+        <div id="campos-revista" style="display:none;">
+            <input type="text" id="f_nombre_revista" placeholder="Nombre de la Revista">
+            <div class="row-grid" style="margin-top: 5px;">
+                <input type="text" id="f_volumen" placeholder="Volumen">
+                <input type="text" id="f_numero" placeholder="Número">
+            </div>
+            <input type="text" id="f_paginas" placeholder="Páginas">
+        </div>
+
+        <div id="campos-tesis" style="display:none;">
+            <input type="text" id="f_tipo_tesis" placeholder="Tipo de tesis">
+            <input type="text" id="f_institucion" placeholder="Institución">
+            <input type="text" id="f_repositorio" placeholder="Repositorio o base de datos" style="margin-top:5px;">
+        </div>
+
+        <div id="campos-web" style="display:none;">
+            <input type="text" id="f_sitio_web" placeholder="Nombre del Sitio Web">
+        </div>
+
+        <div id="campos-prensa" style="display:none;">
+            <input type="text" id="f_nombre_prensa" placeholder="Nombre del Periódico">
+            <div class="row-grid" style="margin-top: 5px;">
+                <input type="text" id="f_seccion" placeholder="Sección">
+                <input type="text" id="f_pags_prensa" placeholder="Página(s)">
+            </div>
+        </div>
+
+        <div id="campos-redes" style="display:none;">
+            <select id="f_plataforma">
+                <option value="Instagram">Instagram</option>
+                <option value="TikTok">TikTok</option>
+                <option value="YouTube">YouTube</option>
+            </select>
+            <input type="text" id="f_formato_red" placeholder="Formato (Reel, Video, Short)" style="margin-top: 5px;">
+        </div>
+
+        <div class="row-grid" style="margin-top: 5px;">
+            <input type="text" id="f_fecha" placeholder="Año / Fecha Completa">
+            <input type="text" id="f_doi" placeholder="DOI">
+        </div>
+
+        <input type="url" id="f_url" placeholder="URL">
+        <input type="text" id="f_temas" placeholder="Temas / Categoría">
+        <input type="text" id="f_keywords" placeholder="Palabras Clave (separadas por comas)">
+        <textarea id="f_citas" placeholder="Citas textuales..." rows="3"></textarea>
+        <textarea id="f_comentarios" placeholder="Opinión personal..." rows="2"></textarea>
+        
+        <button onclick="guardarDato()" id="btn-main" class="main-btn">💾 Guardar Ficha</button>
+        <button onclick="limpiarTodo()" id="btn-cancel" style="display:none; background:#777;" class="main-btn">Cancelar</button>
+    </div>
+
+    <div class="search-container">
+        <input type="text" id="buscando" onkeyup="mostrarFichas()" placeholder="🔍 Buscar por título, autor, temas o palabras clave...">
+        <button onclick="descargarExcelMulticapa()" class="main-btn btn-export">📊 Descargar Excel</button>
+        <input type="file" id="input-importar" style="display: none;" accept=".xlsx, .xls" onchange="importarExcel(event)">
+        <button onclick="document.getElementById('input-importar').click()" class="main-btn btn-import">📥 Recuperar Datos (Importar)</button>
+    </div>
+
+    <div id="lista-fichas"></div>
+</div>
+
+<script>
+    let datos = JSON.parse(localStorage.getItem('fichas_lena_final')) || [];
+
+    function cambiarTab(tipo) {
+        document.getElementById('f_tipo').value = tipo;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('tab-' + tipo).classList.add('active');
+        
+        const tabs = ['libro', 'revista', 'tesis', 'web', 'prensa', 'redes'];
+        tabs.forEach(t => {
+            const el = document.getElementById('campos-' + t);
+            if(el) el.style.display = tipo === t ? 'block' : 'none';
+        });
+        
+        document.getElementById('campos-autor-simple').style.display = tipo === 'tesis' ? 'none' : 'block';
+        document.getElementById('campos-autor-tesis').style.display = tipo === 'tesis' ? 'grid' : 'none';
+    }
+
+    function guardarDato() {
+        const tipo = document.getElementById('f_tipo').value;
+        const titulo = document.getElementById('f_titulo').value;
+        let autorFinal = tipo === 'tesis' ? 
+            document.getElementById('f_apellido_t').value + ", " + document.getElementById('f_nombre_t').value : 
+            document.getElementById('f_autor').value;
+
+        if(!autorFinal || !titulo) { alert("Lena, falta autor o título."); return; }
+
+        const id = document.getElementById('f_id').value;
+        const ficha = {
+            id: id ? parseInt(id) : Date.now(),
+            tipo: tipo, autor: autorFinal, titulo: titulo,
+            editorial: document.getElementById('f_editorial').value,
+            ciudad: document.getElementById('f_ciudad').value,
+            nombre_revista: document.getElementById('f_nombre_revista').value,
+            volumen: document.getElementById('f_volumen').value,
+            numero: document.getElementById('f_numero').value,
+            paginas: document.getElementById('f_paginas').value,
+            tipo_tesis: document.getElementById('f_tipo_tesis').value,
+            institucion: document.getElementById('f_institucion').value,
+            repositorio: document.getElementById('f_repositorio').value,
+            sitio_web: document.getElementById('f_sitio_web').value,
+            nombre_prensa: document.getElementById('f_nombre_prensa').value,
+            seccion: document.getElementById('f_seccion').value,
+            pags_prensa: document.getElementById('f_pags_prensa').value,
+            plataforma: document.getElementById('f_plataforma').value,
+            formato_red: document.getElementById('f_formato_red').value,
+            fecha: document.getElementById('f_fecha').value,
+            doi: document.getElementById('f_doi').value,
+            url: document.getElementById('f_url').value,
+            temas: document.getElementById('f_temas').value,
+            keywords: document.getElementById('f_keywords').value,
+            citas: document.getElementById('f_citas').value,
+            comentarios: document.getElementById('f_comentarios').value
+        };
+
+        if(id) {
+            const idx = datos.findIndex(x => x.id === parseInt(id));
+            if(idx !== -1) datos[idx] = ficha;
+        } else { datos.push(ficha); }
+
+        localStorage.setItem('fichas_lena_final', JSON.stringify(datos));
+        limpiarTodo();
+        mostrarFichas();
+    }
+
+    async function copiaCita(id, estilo) {
+        const x = datos.find(f => f.id === id);
+        let htmlText = "";
+        const iden = x.url || x.doi || "";
+        const autSplit = x.autor.split(',');
+        const autAPA = `${autSplit[0].trim()}, ${autSplit[1] ? autSplit[1].trim().charAt(0) + "." : ""}`;
+
+        if(x.tipo === 'libro') {
+            htmlText = estilo === 'APA' ? `${autAPA} (${x.fecha || 's.f.'}). <i>${x.titulo}</i>. ${x.editorial || ''}.` : `${x.autor}. <i>${x.titulo}</i>. ${x.ciudad || ''}: ${x.editorial || ''}, ${x.fecha || 's.f.'}.`;
+        } else if(x.tipo === 'revista') {
+            htmlText = estilo === 'APA' ? `${autAPA} (${x.fecha || 's.f.'}). ${x.titulo}. <i>${x.nombre_revista}</i>. ${x.volumen}(${x.numero}). ${iden}` : `${x.autor}, “${x.titulo}”, <i>${x.nombre_revista}</i>, ${x.volumen}, ${x.numero} (${x.fecha || 's.f.'}): ${x.paginas || ''}. ${iden}`;
+        } else if(x.tipo === 'tesis') {
+            htmlText = estilo === 'APA' ? `${autAPA} (${x.fecha || 's.f.'}). <i>${x.titulo}</i>. [${x.tipo_tesis}, ${x.institucion}]. ${x.repositorio}. ${iden}` : `${x.autor}. “${x.titulo}”. ${x.tipo_tesis}, ${x.institucion}, ${x.fecha || 's.f.'}. ${iden}`;
+        } else if(x.tipo === 'web') {
+            htmlText = estilo === 'APA' ? `${autAPA} (${x.fecha || 's.f.'}). ${x.titulo}. <i>${x.sitio_web || ''}</i>. ${x.url}` : `${x.autor}. “${x.titulo}”. ${x.sitio_web || ''}. ${x.fecha || 's.f.'}. ${x.url}`;
+        } else if(x.tipo === 'prensa') {
+            htmlText = estilo === 'APA' ? `${autAPA} (${x.fecha || 's.f.'}). ${x.titulo}. <i>${x.nombre_prensa}</i>, pp. ${x.pags_prensa || ''}.` : `${x.autor}. “${x.titulo}”. <i>${x.nombre_prensa}</i>, ${x.fecha || 's.f.'}, sec. ${x.seccion || ''}, ${x.pags_prensa || ''}.`;
+        } else {
+            htmlText = estilo === 'APA' ? `${x.autor}. (${x.fecha || 's.f.'}). <i>${x.titulo}</i> [${x.formato_red || 'Post'}]. ${x.plataforma}. ${iden}` : `${x.autor}. “${x.titulo}”. <i>${x.plataforma} ${x.formato_red || ''}</i>, ${x.fecha || 's.f.'}. ${iden}`;
+        }
+
+        const plainText = htmlText.replace(/<[^>]*>?/gm, '');
+        const data = [new ClipboardItem({ "text/html": new Blob([htmlText], { type: "text/html" }), "text/plain": new Blob([plainText], { type: "text/plain" }) })];
+        await navigator.clipboard.write(data);
+        alert("¡Copiado, Lena!");
+    }
+
+    function mostrarFichas() {
+        const contenedor = document.getElementById('lista-fichas');
+        const filtro = document.getElementById('buscando').value.toLowerCase();
+        contenedor.innerHTML = '';
+        
+        const filtrados = datos.filter(x => {
+            const contenido = `${x.autor} ${x.titulo} ${x.temas} ${x.keywords} ${x.nombre_revista || ''} ${x.sitio_web || ''} ${x.nombre_prensa || ''}`.toLowerCase();
+            return contenido.includes(filtro);
+        });
+
+        [...filtrados].reverse().forEach(x => {
+            const div = document.createElement('div');
+            div.className = 'ficha';
+            const keywordsHtml = x.keywords ? x.keywords.split(',').map(k => `<span class="keywords-tag">#${k.trim()}</span>`).join('') : '';
+
+            div.innerHTML = `
+                <span class="tipo-badge">${x.tipo}</span>
+                <h3>${x.titulo}</h3>
+                <p><strong>Autor:</strong> ${x.autor}</p>
+                <div class="btn-cite-group">
+                    <button class="btn-cite" onclick="copiaCita(${x.id}, 'APA')">APA</button>
+                    <button class="btn-cite" onclick="copiaCita(${x.id}, 'CHI')">Chicago</button>
+                </div>
+                ${x.url ? `<a href="${x.url}" target="_blank" class="link-info">🔗 Abrir URL</a>` : ''}
+                ${x.citas ? `<div class="cita-textual"><strong>Cita:</strong> "${x.citas}"</div>` : ''}
+                ${x.comentarios ? `<div class="opinion-personal"><strong>Opinión:</strong> ${x.comentarios}</div>` : ''}
+                <div>${keywordsHtml}</div>
+                <div class="actions">
+                    <button class="btn-action btn-copy" onclick="duplicarFicha(${x.id})">➕ Nueva</button>
+                    <button class="btn-action btn-edit" onclick="iniciarEdicion(${x.id})">✏️ Editar</button>
+                    <button class="btn-action btn-delete" onclick="borrarDato(${x.id})">🗑️ Borrar</button>
+                </div>
+            `;
+            contenedor.appendChild(div);
+        });
+    }
+
+    function iniciarEdicion(id) {
+        const x = datos.find(f => f.id === id);
+        cambiarTab(x.tipo);
+        document.getElementById('f_id').value = x.id;
+        document.getElementById('f_titulo').value = x.titulo;
+        if(x.tipo === 'tesis') {
+            let p = x.autor.split(',');
+            document.getElementById('f_apellido_t').value = p[0].trim();
+            document.getElementById('f_nombre_t').value = p[1] ? p[1].trim() : "";
+        } else { document.getElementById('f_autor').value = x.autor; }
+        
+        // Carga de campos comunes y específicos
+        const campos = ['editorial','ciudad','nombre_revista','volumen','numero','paginas','tipo_tesis','institucion','repositorio','sitio_web','nombre_prensa','seccion','pags_prensa','formato_red','fecha','doi','url','temas','keywords','citas','comentarios'];
+        campos.forEach(c => {
+            const el = document.getElementById('f_' + c);
+            if(el) el.value = x[c] || '';
+        });
+        if(x.plataforma) document.getElementById('f_plataforma').value = x.plataforma;
+
+        document.getElementById('btn-main').innerText = "✅ Actualizar";
+        document.getElementById('btn-cancel').style.display = 'block';
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    function limpiarTodo() {
+        document.getElementById('f_id').value = "";
+        document.getElementById('btn-main').innerText = "💾 Guardar Ficha";
+        document.getElementById('btn-cancel').style.display = 'none';
+        document.querySelectorAll('input, textarea').forEach(i => i.value = '');
+    }
+
+    function duplicarFicha(id) {
+        iniciarEdicion(id);
+        document.getElementById('f_id').value = "";
+        document.getElementById('f_citas').value = "";
+        document.getElementById('f_comentarios').value = "";
+        document.getElementById('btn-main').innerText = "💾 Guardar Ficha";
+        document.getElementById('btn-cancel').style.display = 'none';
+    }
+
+    function borrarDato(id) {
+        if(confirm("¿Borrar, Lena?")) {
+            datos = datos.filter(x => x.id !== id);
+            localStorage.setItem('fichas_lena_final', JSON.stringify(datos));
+            mostrarFichas();
+        }
+    }
+
+    function descargarExcelMulticapa() {
+        const wb = XLSX.utils.book_new();
+        const tipos = ['libro', 'revista', 'tesis', 'web', 'prensa', 'redes'];
+        tipos.forEach(t => {
+            const sh = datos.filter(d => d.tipo === t).map(({id, tipo, ...resto}) => resto);
+            if(sh.length > 0) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sh), t.toUpperCase());
+        });
+        XLSX.writeFile(wb, "Fichas_Lena_Pro.xlsx");
+    }
+
+    function importarExcel(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                let nuevosDatos = [];
+                workbook.SheetNames.forEach(name => {
+                    const json = XLSX.utils.sheet_to_json(workbook.Sheets[name]);
+                    json.forEach(fila => {
+                        let f = { ...fila, id: Date.now() + Math.random(), tipo: name.toLowerCase() };
+                        if (f.titulo && f.autor) nuevosDatos.push(f);
+                    });
+                });
+                if (nuevosDatos.length > 0) {
+                    datos = [...datos, ...nuevosDatos];
+                    localStorage.setItem('fichas_lena_final', JSON.stringify(datos));
+                    mostrarFichas();
+                    alert("¡Importado con éxito, Lena!");
+                }
+            } catch (err) { alert("Error al importar."); }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    mostrarFichas();
+</script>
+</body>
+</html>
